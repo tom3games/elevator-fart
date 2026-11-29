@@ -39,7 +39,7 @@ button{font-family:inherit;color:inherit;font-size:inherit;-webkit-user-select:n
 #vignette{position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(120% 90% at 50% 45%,transparent 55%,rgba(20,10,25,.55) 100%)}
 
 /* 共通部品 */
-.view{position:fixed;inset:0;z-index:10;height:100svh;overflow:hidden;display:flex;flex-direction:column;align-items:center;padding:max(58px,calc(env(safe-area-inset-top) + 52px)) 16px max(18px,calc(env(safe-area-inset-bottom) + 12px))}
+.view{position:fixed;inset:0;z-index:10;overflow:hidden;display:flex;flex-direction:column;align-items:center;padding:max(58px,calc(env(safe-area-inset-top) + 52px)) 16px max(18px,calc(env(safe-area-inset-bottom) + 12px))}
 .btn{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:900;font-size:18px;letter-spacing:.04em;border:3px solid var(--ink);border-radius:16px;min-height:54px;padding:0 20px;cursor:pointer;width:100%;
   background:var(--paper);color:var(--ink);box-shadow:0 5px 0 var(--ink);transition:transform .06s,box-shadow .06s}
 .btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
@@ -165,8 +165,13 @@ html[lang=ja] .rank,html[lang=ja] .stamp,html[lang=ja] .verdict{font-family:"Zen
 .reveal{opacity:0;transform:translateY(8px);transition:opacity .3s,transform .3s}
 .reveal.on{opacity:1;transform:none}
 .res .row .btn{min-height:50px;font-size:16px;padding:0 10px;white-space:nowrap}
-#rBtns1 #bAgain{flex:1.7}#rBtns1 #bTitle{min-height:0}
+#rBtns1 #bAgain{flex:1}#rBtns1 #bX{flex:none;width:54px;padding:0}
 .btn.xpost{background:#000;color:#fff}
+.homeBtn{position:absolute;left:max(10px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));z-index:6;width:44px;height:44px;border-radius:50%;border:3px solid var(--ink);background:var(--paper);color:var(--ink);display:flex;align-items:center;justify-content:center}
+.homeBtn svg{width:22px;height:22px;fill:currentColor}
+.startRow{display:flex;gap:10px;width:100%}.startRow #bStart{flex:1}
+.qBtn{flex:none;width:54px;border:3px solid var(--ink);border-radius:50%;background:var(--paper);color:var(--ink);box-shadow:0 5px 0 var(--ink);display:flex;align-items:center;justify-content:center}
+.qBtn svg{width:30px;height:30px}.qBtn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
 .btn svg.xlogo{fill:currentColor;stroke:none;width:20px;height:20px}
 
 /* 吹き出し・擬音（3D の上） */
@@ -262,6 +267,8 @@ html[lang=ja] .moreHd h2{font-family:"Zen Maru Gothic",var(--disp);font-weight:9
   .more{min-height:36px;font-size:13px}
 }
 #boot-err{position:fixed;inset:auto 8px 8px 8px;z-index:99;background:#fff;color:#b00;font:12px/1.4 monospace;white-space:pre-wrap;padding:10px;border-radius:8px}
+@media (max-height:660px) and (orientation:portrait){#vTitle .tBottom .mc .bubble small{display:none}#vTitle .tBottom{gap:6px}#vTitle .logo{transform:scale(.88);transform-origin:top center}}
+@media (max-height:620px) and (orientation:portrait){#vTitle .tBottom .mc{display:none}}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head>
@@ -282,8 +289,8 @@ html[lang=ja] .moreHd h2{font-family:"Zen Maru Gothic",var(--disp);font-weight:9
   <h1 class="logo"><span class="en" data-t="badge"></span><span class="main" data-t="logo"></span></h1>
   <div class="tBottom">
     <div class="mc"><svg class="face" viewBox="0 0 48 48" data-face="mc"></svg><div class="bubble"><small data-t="mcName"></small><span data-t="lead"></span></div></div>
-    <button class="btn red" id="bStart" type="button"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg><span data-t="start"></span></button>
-    <button class="btn ghost" id="bHow" type="button" data-t="how"></button>
+    <div class="startRow"><button class="btn red" id="bStart" type="button"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg><span data-t="start"></span></button><button class="qBtn" id="bHow" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.2 9.2c.2-1.7 1.4-2.7 2.9-2.7 1.7 0 2.9 1 2.9 2.5 0 1.9-2.2 2.1-2.7 3.9M12.2 17.2v.1" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
+    
     <button class="more" id="bMoreT" type="button"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 17.5h7M18 14l3.5 3.5L18 21"/></svg><span data-t="more"></span></button>
   </div>
 </main>
@@ -322,6 +329,7 @@ html[lang=ja] .moreHd h2{font-family:"Zen Maru Gothic",var(--disp);font-weight:9
 </main>
 
 <main id="vResult" class="view" hidden>
+  <button id="bTitle" class="homeBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></button>
   <div class="res">
     <div class="resCard">
       <div class="stamp" id="rStamp"></div>
@@ -336,8 +344,7 @@ html[lang=ja] .moreHd h2{font-family:"Zen Maru Gothic",var(--disp);font-weight:9
     </div>
     <div class="resSide">
       <div class="mc reveal" id="rMc"><svg class="face" viewBox="0 0 48 48" data-face="mc"></svg><div class="bubble"><small data-t="mcName"></small><span id="rCmt"></span></div></div>
-      <div class="row reveal" id="rBtns1"><button class="btn red" id="bAgain" type="button" data-t="again"></button><button class="btn ghost" id="bTitle" type="button" data-t="toTitle"></button></div>
-      <div class="row reveal" id="rBtns2"><button class="btn yel" id="bSave" type="button"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg><span data-t="save"></span></button><button class="btn xpost" id="bX" type="button"><svg class="xlogo" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"/></svg><span data-t="xPost"></span></button></div>
+      <div class="row reveal" id="rBtns1"><button class="btn red" id="bAgain" type="button" data-t="again"></button><button class="btn xpost" id="bX" type="button"><svg class="xlogo" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"/></svg></button></div>
       <button class="more reveal" id="bMore" type="button"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 17.5h7M18 14l3.5 3.5L18 21"/></svg><span data-t="more"></span></button>
       <a class="more reveal" id="bSupport" href="https://ofuse.me/ktomo_dev" target="_blank" rel="noopener" style="text-decoration:none"><svg viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="#E8C26A" stroke-width="1.4" stroke-linejoin="round"><rect x="2" y="6.5" width="12" height="7.5" rx="1"/><path d="M1.5 4.5h13v2h-13zM8 4.5v9.5"/><path d="M8 4.5C6.6 2 4.4 2.2 4.6 3.6 4.8 4.6 8 4.5 8 4.5zM8 4.5c1.4-2.5 3.6-2.3 3.4-.9C11.2 4.6 8 4.5 8 4.5z"/></g></svg><span data-t="support"></span></a>
       <a class="reveal" id="bHome" href="https://tom3games.com/" target="_top" data-t="home"></a>
@@ -377,6 +384,6 @@ html[lang=ja] .moreHd h2{font-family:"Zen Maru Gothic",var(--disp);font-weight:9
 </script>
 <script src="tm.js?v=3" data-game="elevator-fart"></script>
 <script src="data.js?v=16"></script>
-<script type="module" src="game.js?v=17"></script>
+<script type="module" src="game.js?v=18"></script>
 </body>
 </html>

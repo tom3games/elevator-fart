@@ -905,6 +905,7 @@ const MC_FACE = '<circle cx="24" cy="24" r="19" fill="#ffd9b3" stroke="#1b1620" 
 function applyLang() {
   const T = TT(); document.documentElement.lang = S.lang
   for (const el of document.querySelectorAll('[data-t]')) { const v = T[el.dataset.t]; if (typeof v === 'string') el.innerHTML = v }
+  $('#bTitle').setAttribute('aria-label', T.toTitle); $('#bHow').setAttribute('aria-label', T.how); $('#bX').setAttribute('aria-label', T.xPost)
   for (const el of document.querySelectorAll('[data-face]')) el.innerHTML = MC_FACE
   $('#langTxt').textContent = S.lang === 'ja' ? 'EN' : 'JP'
   const H = isTouch ? T.holdSP : T.holdPC, R = isTouch ? T.relSP : T.relPC, TP = isTouch ? T.tapSP : T.tapPC
@@ -1352,7 +1353,7 @@ function updateReveal(dt) {
   step(1, 2.6, () => { $('#rStamp').classList.add('on'); $('#rRank').classList.add('on'); $('#rFloor').classList.add('on'); Snd.sfx('stamp'); Snd.sfx(S.mood === 'proud' ? 'fanfare' : 'wahwah'); Snd.setTrack(S.mood === 'proud' ? 'happy' : 'sad'); S.shake = 0.03 })
   step(2, 3.2, () => { $('#rDb').classList.add('on'); Snd.sfx('boom') })
   step(3, 3.7, () => { $('#rStages').classList.add('on'); $('#rPax').classList.add('on'); Snd.sfx('tap') })
-  step(4, 4.1, () => { for (const id of ['#rMc', '#rBtns1', '#rBtns2', '#bMore', '#bSupport', '#bHome']) $(id).classList.add('on') })
+  step(4, 4.1, () => { for (const id of ['#rMc', '#rBtns1', '#bMore', '#bSupport', '#bHome']) $(id).classList.add('on') })
 }
 function finishReveal() { if (S.mode !== 'result') return; S.resT = Math.max(S.resT, 4.2); updateReveal(0) }
 // ---------- 結果カード画像
@@ -1671,7 +1672,6 @@ $('#bHow').onclick = () => { Snd.init(); Snd.sfx('tap'); S.mode = 'how'; show('v
 $('#bHowBack').onclick = () => { Snd.sfx('tap'); S.mode = 'title'; show('vTitle') }
 $('#bGo').onclick = () => beginCount()
 $('#bAgain').onclick = () => { Snd.sfx('tap'); startRun() }
-$('#bSave').onclick = () => saveCard()
 $('#bX').onclick = () => openX()
 $('#bTitle').onclick = () => toTitle()
 // ほかのバカゲー（新しいタブで開く。サムネは開いた時に初めて読む）

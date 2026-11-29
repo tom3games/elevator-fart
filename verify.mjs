@@ -69,7 +69,7 @@ const xCheck = async (p, ns, want, tag, pub) => {
 // 保存・Xボタンの文字が1行に収まっている（折り返しなし）
 const oneLine = p => p.evaluate(() => {
   const bad = []
-  for (const id of ['#bSave', '#bX']) { const b = document.querySelector(id); if (!b) { bad.push(id + ':none'); continue }
+  for (const id of ['#bX']) { const b = document.querySelector(id); if (!b) { bad.push(id + ':none'); continue }
     const sp = [...b.querySelectorAll('span')].pop() || b, rg = document.createRange(); rg.selectNodeContents(sp)
     const tops = new Set([...rg.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top)))
     const br = b.getBoundingClientRect(), sr = sp.getBoundingClientRect()
@@ -514,9 +514,9 @@ await t('結果カード画像: 1080x1350 で中身が描けている・顔写�
   const { writeFileSync } = await import('node:fs'); writeFileSync(ROOT + '/shots/card.png', Buffer.from(r.url.split(',')[1], 'base64'))
   expect(r.w === 1080 && r.h === 1350 && r.v > 1500 && r.photo && r.pv > 200, JSON.stringify({ ...r, url: 0 })); return { w: r.w, h: r.h, v: r.v, pv: r.pv }
 })
-await t('画像を保存ボタンでダウンロードされる（PC）', async () => {
-  const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }), p.click('#bSave')])
-  expect(dl.suggestedFilename() === 'elevator-fart.png', dl.suggestedFilename()); return dl.suggestedFilename()
+await t('結果に画像を保存ボタンが無く、タイトルは家ボタン', async () => {
+  const r = await p.evaluate(() => ({ save: !!document.querySelector('#bSave'), home: !!document.querySelector('#bTitle svg') }))
+  expect(!r.save && r.home, r); return r
 })
 await t('Xでポスト: 点数・ランク・到達階入りの x.com/intent/post が新しいタブで開く', async () => {
   const w = await run(() => { const r = hs.S.result; return ['エレベーターで' + r.score + '点', r.rank.t.ja, r.floor + '階まで到達', 'バレずに' + r.n + '発', r.db.toFixed(1) + 'dB'] })
