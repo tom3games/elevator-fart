@@ -905,7 +905,7 @@ const MC_FACE = '<circle cx="24" cy="24" r="19" fill="#ffd9b3" stroke="#1b1620" 
 function applyLang() {
   const T = TT(); document.documentElement.lang = S.lang
   for (const el of document.querySelectorAll('[data-t]')) { const v = T[el.dataset.t]; if (typeof v === 'string') el.innerHTML = v }
-  $('#bTitle').setAttribute('aria-label', T.toTitle); $('#bHow').setAttribute('aria-label', T.how); $('#bX').setAttribute('aria-label', T.xPost)
+  $('#bHow').setAttribute('aria-label', T.how); $('#bX').setAttribute('aria-label', T.xPost)
   for (const el of document.querySelectorAll('[data-face]')) el.innerHTML = MC_FACE
   $('#langTxt').textContent = S.lang === 'ja' ? 'EN' : 'JP'
   const H = isTouch ? T.holdSP : T.holdPC, R = isTouch ? T.relSP : T.relPC, TP = isTouch ? T.tapSP : T.tapPC
@@ -1403,7 +1403,7 @@ function drawCard() {
 function loadFonts(text) { if (!document.fonts || !document.fonts.load) return Promise.resolve(); return Promise.all(['"Dela Gothic One"', '900 10px "Zen Maru Gothic"'].map(f => document.fonts.load((f.includes('10px') ? f : '40px ' + f), text).catch(() => {}))) }
 function cardText() { const T = TT(), r = S.result, L = S.lang; return [T.cardTitle, T.cardSub, T.cardFx, T.cardTop, T.scoreU, T.floorTo, r.rank.t[L], r.rank.st[L], T.maxDb, r.cmp.t[L], T.reach, T.cardFoot, ...statText(r).flat(), ...paxText(r), '0123456789.%dBkm'].join('') }
 async function cardURL() { await loadFonts(cardText()); return drawCard().toDataURL('image/png') }
-const PUBLIC_URL = 'https://tom3games.github.io/elevator-fart/'
+const PUBLIC_URL = 'https://tom3games.com/play/elevator-fart/'
 function shareText() { const r = S.result, T = TT(); return T.share.replace('{P}', r.score).replace('{F}', r.floor).replace('{N}', r.n).replace('{R}', r.rank.t[S.lang]).replace('{D}', (r.db || 0).toFixed(1)) }
 function xPost() { const text = shareText(); return { text, url: PUBLIC_URL, href: `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(PUBLIC_URL)}` } }
 function openX() { if (!S.result) return; Snd.sfx('tap'); if (window.TM) TM.share('x'); window.open(xPost().href, '_blank', 'noopener') }
@@ -1673,7 +1673,6 @@ $('#bHowBack').onclick = () => { Snd.sfx('tap'); S.mode = 'title'; show('vTitle'
 $('#bGo').onclick = () => beginCount()
 $('#bAgain').onclick = () => { Snd.sfx('tap'); startRun() }
 $('#bX').onclick = () => openX()
-$('#bTitle').onclick = () => toTitle()
 // ほかのバカゲー（新しいタブで開く。サムネは開いた時に初めて読む）
 const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 function fillMore() {
