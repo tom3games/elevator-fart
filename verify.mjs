@@ -555,6 +555,22 @@ await t('英語: Post on X も英語の点数・ハッシュタグで開く', as
   const w = await run(() => { const r = hs.S.result; return ['Scored ' + r.score, r.rank.t.en, 'reached floor ' + r.floor] })
   const r = await xCheck(p, 'hs', w, '#ElevatorFart', PUB); await run(() => hs.setLang('ja')); expect(r.label === 'Post on X', r.label); return r
 })
+await t('韓国語に切り替えると全部の文言が韓国語になる（ボタン・乗客・出来事・結果・X の文）', async () => {
+  const r = await run(() => {
+    hs.toTitle(); hs.setLang('ko')
+    const out = [document.querySelector('#vTitle') ? document.querySelector('#vTitle').innerText : document.querySelector('.logo').textContent, document.querySelector('#bStart').textContent]
+    hs.dbg.seed(3); hs.start(); out.push(document.querySelector('#iName').textContent, document.querySelector('#vPlay').innerText)
+    hs.toResult(); hs.finishReveal(); out.push(document.querySelector('#vResult').innerText)
+    return out
+  })
+  const bad = r.filter(x => /[ぁ-んァ-ヶ一-龠「」]/.test(x)).map(x => x.match(/.{0,20}[ぁ-んァ-ヶ一-龠「」].{0,20}/)[0])
+  await p.screenshot({ path: ROOT + '/shots/result-ko.png' }); await run(() => hs.setLang('ja'))
+  expect(!bad.length && /[가-힣]/.test(r.join('')), bad.join(' / ')); return r[1]
+})
+await t('データの韓国語に抜けなし（乗客・出来事・ランク・UI の鍵）', async () => {
+  const r = await run(() => { const D = hs.D, K = window.EFKO, bad = [], seen = new Set(), JP = /[ぁ-んァ-ヶ一-龠]/; const walk = o => { if (!o || typeof o !== 'object' || seen.has(o)) return; seen.add(o); if (typeof o.ja === 'string' && JP.test(o.ja) && !(o.ja in K)) bad.push(o.ja); for (const k of ['oj', 'sj', 'dj']) if (typeof o[k] === 'string' && JP.test(o[k]) && !(o[k] in K)) bad.push(o[k]); if (Array.isArray(o) && o.length === 2 && typeof o[0] === 'string' && JP.test(o[0]) && !JP.test(o[1]) && !(o[0] in K)) bad.push(o[0]); for (const k in o) if (k !== 'T') walk(o[k]) }; walk(D); const miss = Object.keys(D.T.ja).filter(k => !(k in D.T.ko)); return { bad, miss, kana: Object.values(K).filter(v => /[ぁ-んァ-ヶ一-龠「」]/.test(v)) } })
+  expect(!r.bad.length && !r.miss.length && !r.kana.length, JSON.stringify(r))
+})
 await t('音: 鳴らす関数がエラーなく呼ばれる（出来事の音・おなら。テスト中は無音）', async () => {
   await run(() => hs.toTitle()); await p.click('#bStart'); await p.click('#bGo')
   await run(() => { hs.dbg.pause(); hs.dbg.step(150); hs.dbg.toPeak(0.3); hs.dbg.render() })
@@ -690,10 +706,10 @@ await t('通しの最後までコンソールエラーなし', async () => { exp
 await p.close()
 
 // ---- 6サイズ × 全画面で一画面に収まる
-for (const [w, h, name0, en] of [...SIZES, [360, 640, 'small', 1], [667, 375, 'land-se', 1]]) {
-  const name = name0 + (en ? '-en' : '')
-  const q = await open(browser, { viewport: { width: w, height: h } })
-  if (en) await q.evaluate(() => hs.setLang('en'))
+async function sizeWalk(br, w, h, name0, en, extra = {}) {
+  const lg = en === 1 ? 'en' : en, name = name0 + (en ? '-' + lg : '')
+  const q = await open(br, { viewport: { width: w, height: h }, ...extra })
+  if (en) await q.evaluate(l => hs.setLang(l), lg)
   const views = {}
   await q.waitForTimeout(300)
   views.title = await fit(q); await q.screenshot({ path: `${ROOT}/shots/fit-${name}-title.png` })
@@ -716,9 +732,22 @@ for (const [w, h, name0, en] of [...SIZES, [360, 640, 'small', 1], [667, 375, 'l
     expect(r.every(x => x.fit && x.h >= 56), JSON.stringify(r)); return r.map(x => x.h).join(',')
   })
   await t(`${name}: はみ出し・エラーなし`, async () => { const o = await overflow(q); expect(o.sw <= o.W && !o.bad.length && !q.errs.length, JSON.stringify(o) + q.errs.join('|')) })
-  await t(`${name}: もう一回ですぐ遊べる`, async () => { await q.click('#bAgain'); const m = await q.evaluate(() => hs.S.mode); expect(m === 'intro', m); return m })
+  if (lg === 'ko') await t(`${name}: 結果画面にかな・漢字・「」が残らない`, async () => { const r = await q.evaluate(() => document.querySelector('#vResult').innerText + (document.querySelector('#tmSupport') || {}).textContent); const m = r.match(/.{0,20}[ぁ-んァ-ヶ一-龠「」].{0,20}/); expect(!m && /[가-힣]/.test(r), m && m[0]) })
+  await t(`${name}: もう一回ですぐ遊べる`, async () => { await (extra.hasTouch ? q.tap('#bAgain') : q.click('#bAgain')); const m = await q.evaluate(() => hs.S.mode); expect(m === 'intro', m); return m })
   await q.close()
 }
+for (const [w, h, name0, en] of [...SIZES, [360, 640, 'small', 1], [667, 375, 'land-se', 1], [360, 640, 'small', 'ko']]) await sizeWalk(browser, w, h, name0, en)
+await t('韓国語: ?lang=ko と韓国語の端末は韓国語で開く・言語ボタンで3つから選べる・外を押すと閉じる', async () => {
+  const c1 = await browser.newContext({ locale: 'ko-KR' }); const a = await c1.newPage(); await a.goto(URL0); await a.waitForTimeout(1500)
+  const k1 = await a.evaluate(() => [document.documentElement.lang, document.querySelector('#bStart').textContent, document.querySelector('#bLang').textContent]); await c1.close()
+  const c2 = await browser.newContext({ locale: 'ja-JP' }); const b = await c2.newPage(); await b.goto(URL0 + '?lang=ko'); await b.waitForTimeout(1500)
+  const k2 = await b.evaluate(() => document.documentElement.lang)
+  const seq = []; for (const l of ['ja', 'en', 'ko']) { await b.click('#bLang'); const open = await b.evaluate(() => !document.querySelector('#langMenu').hidden); await b.click(`#langMenu [data-l="${l}"]`); seq.push(await b.evaluate(() => document.documentElement.lang) + (open ? '' : '-menu-not-open')) }
+  await b.click('#bLang'); await b.click('#bStart'); const closed = await b.evaluate(() => [document.querySelector('#langMenu').hidden, hs.S.mode]); if (!closed[0] || closed[1] !== 'title') seq.push('outside-tap:' + closed)
+  await b.click('#bLang'); await b.waitForTimeout(100); await b.screenshot({ path: ROOT + '/shots/v-langmenu.png' })
+  await c2.close()
+  expect(k1[0] === 'ko' && /[가-힣]/.test(k1[1]) && k1[2] === '한국' && k2 === 'ko' && seq.join() === 'ja,en,ko', JSON.stringify({ k1, k2, seq })); return { k1, seq }
+})
 await browser.close()
 
 // ---- WebKit（iPhone 相当）でタッチの通し
@@ -741,6 +770,7 @@ await t('WebKit: 結果まで通してエラーなし', async () => {
   await wp.evaluate(() => { hs.finishReveal(); hs.dbg.render() }); await wp.waitForTimeout(400); await wp.screenshot({ path: ROOT + '/shots/webkit-result.png' })
   expect(r >= 30 && wp.errs.length === 0, r + ' ' + wp.errs.join('|')); return { score: r }
 })
+await sizeWalk(wb, 390, 844, 'webkit', 'ko', { isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
 await wb.close()
 
 // ---- fps（GPU 描画で実時間に遊ばせて測る）

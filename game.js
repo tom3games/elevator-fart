@@ -12,9 +12,12 @@ function mulberry(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 
 const store = { get(k) { try { return localStorage.getItem(k) } catch (e) { return null } }, set(k, v) { try { localStorage.setItem(k, v) } catch (e) {} } }
 const pick = a => a[Math.floor(S.rand() * a.length) % a.length]
 
+// 言語: ?lang=ko などで固定して開ける（韓国語のリンクを人に渡す用）。無ければ保存値、無ければ端末の言語（2026-12-02 韓国語版）
+const LANGS = ['ja', 'en', 'ko'], LANG_LABEL = { ja: 'JA', en: 'EN', ko: '한국' }
+const qLang = (new URLSearchParams(location.search).get('lang') || '').slice(0, 2)
 // ---------- 状態
 const S = {
-  lang: store.get('hs.lang') || ((navigator.language || 'ja').toLowerCase().startsWith('ja') ? 'ja' : 'en'),
+  lang: LANGS.includes(qLang) ? qLang : (LANGS.includes(store.get('hs.lang')) ? store.get('hs.lang') : (n => n.startsWith('ja') ? 'ja' : n.startsWith('ko') ? 'ko' : 'en')((navigator.language || 'ja').toLowerCase())),
   mode: 'title', time: 0, seed: (Date.now() & 0xffffff) || 1, rand: null,
   st: 0, modeT: 0, evs: [], level: 0, planAt: 0, evN: 0, zone: 0, lives: 3, kickAt: -1, lifeT: -1, tut: 0,
   gauge: 0, strain: 0, flush: 0, holding: false, downAt: 0, toggled: false, ignoreUp: false, everHeld: false,
@@ -28,7 +31,22 @@ const S = {
 }
 S.rand = mulberry(S.seed)
 const TT = () => D.T[S.lang]
-const L2 = pair => pair[S.lang === 'ja' ? 0 : 1]
+// 韓国語は ko.js の辞書（日本語の文がキー）。訳が無い文は英語で出す
+const KO = j => window.EFKO[j]
+const L2 = pair => S.lang === 'ko' ? (KO(pair[0]) ?? pair[1]) : pair[S.lang === 'ja' ? 0 : 1]
+const tr = o => S.lang === 'ko' ? (KO(o.ja) ?? o.en) : o[S.lang]
+const S3 = (ja, en, ko) => S.lang === 'ja' ? ja : S.lang === 'ko' ? ko : en
+// 言語: ボタンで3つの一覧を開いて選ぶ。外を押すと閉じ、その1回は下に通さない（2026-12-02）
+const LANG_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;margin-right:4px;fill:none;stroke:currentColor;stroke-width:2;flex:none;vertical-align:middle"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>'
+function langMenu(open) { const m = document.getElementById('langMenu'), b = document.getElementById('bLang'); m.hidden = !open; b.setAttribute('aria-expanded', String(open)); if (!open) return; const r = b.getBoundingClientRect(), mh = m.offsetHeight, mw = m.offsetWidth; let top = r.bottom + 6; if (top + mh > innerHeight - 4) top = Math.max(4, r.top - mh - 6); m.style.top = Math.round(top) + 'px'; if (r.right - mw < 4) { m.style.left = Math.round(Math.max(4, r.left)) + 'px'; m.style.right = 'auto' } else { m.style.right = Math.max(4, Math.round(innerWidth - r.right)) + 'px'; m.style.left = 'auto' } }
+function langButton() { document.getElementById('bLang').innerHTML = LANG_ICON + LANG_LABEL[S.lang]; document.querySelectorAll('#langMenu [data-l]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.l === S.lang))) }
+function bindLangMenu(pick) {
+  document.getElementById('bLang').addEventListener('click', e => { e.stopPropagation(); langMenu(document.getElementById('langMenu').hidden) })
+  document.querySelectorAll('#langMenu [data-l]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); langMenu(false); pick(b.dataset.l) }))
+  const shut = e => { const m = document.getElementById('langMenu'); if (m.hidden || e.target.closest('#langMenu,#bLang')) return; if (e.type === 'click') langMenu(false); e.preventDefault(); e.stopPropagation() }
+  for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click']) document.addEventListener(ev, shut, { capture: true, passive: false })
+}
+
 
 // ---------- 音（録音素材を鳴らす。効果音も BGM も snd/ の mp3。合成で作らない）
 // 2026-11-02「AI特有のSE」と言われて、合成音（オシレーター）を全部やめた。出所は CREDITS.md
@@ -904,13 +922,15 @@ const MC_FACE = '<circle cx="24" cy="24" r="19" fill="#ffd9b3" stroke="#1b1620" 
 
 function applyLang() {
   const T = TT(); document.documentElement.lang = S.lang
+  // 遊び方の下の音の出典（index.html に直書き）。韓国語の時だけ差し替える
+  { const c = document.querySelector('.credit'); if (c) { if (!c.dataset.ja) c.dataset.ja = c.innerHTML; c.innerHTML = S.lang === 'ko' ? 'Sounds: Yle Arkisto / Zache (CC BY 3.0), Wildgruber et al. (CC BY 2.5), Jhang &amp; Oller (CC BY 4.0), Kenney 외 CC0. 목록은 <a href="CREDITS.md" target="_blank" rel="noopener">CREDITS</a><br><a href="privacy.html" target="_blank" rel="noopener" style="display:inline-block;padding:12px 16px;margin:-8px 0 -12px">개인정보 처리방침 / Privacy</a>' : c.dataset.ja } }
   for (const el of document.querySelectorAll('[data-t]')) { const v = T[el.dataset.t]; if (typeof v === 'string') el.innerHTML = v }
   $('#bHow').setAttribute('aria-label', T.how); $('#bX').setAttribute('aria-label', T.xPost)
   for (const el of document.querySelectorAll('[data-face]')) el.innerHTML = MC_FACE
-  $('#langTxt').textContent = S.lang === 'ja' ? 'EN' : 'JP'
+  langButton()
   const H = isTouch ? T.holdSP : T.holdPC, R = isTouch ? T.relSP : T.relPC, TP = isTouch ? T.tapSP : T.tapPC
   $('#howSteps').innerHTML = T.howSteps.map(([ic, s]) => `<div class="step">${svg(ic)}<span>${s.replace('{HOLD}', H).replace('{REL}', R).replace('{TAP}', TP)}</span></div>`).join('')
-  for (const f of D.farts) { const b = $('#f_' + f.id); b.querySelector('.fn').textContent = f[S.lang]; b.querySelector('.fp').textContent = T.pt.replace('{N}', f.pts); b.setAttribute('aria-label', f[S.lang]) }
+  for (const f of D.farts) { const b = $('#f_' + f.id); b.querySelector('.fn').textContent = tr(f); b.querySelector('.fp').textContent = T.pt.replace('{N}', f.pts); b.setAttribute('aria-label', tr(f)) }
   $('#bBlame .rl').textContent = T.ruse.blame
   $('#bMoreX').setAttribute('aria-label', T.close)
   if (!$('#moreBox').hidden) fillMore()
@@ -982,7 +1002,7 @@ function startRun() {
 function fillIntro() {
   const T = TT()
   $('#iNo').textContent = T.introNo; $('#iName').textContent = T.introT; $('#iSub').textContent = T.introS
-  $('#iCtrl').innerHTML = D.farts.map(f => `<div>${svg(f.id)}<span>${f[S.lang]}<br><b>${T.pt.replace('{N}', f.pts)}</b></span></div>`).join('')
+  $('#iCtrl').innerHTML = D.farts.map(f => `<div>${svg(f.id)}<span>${tr(f)}<br><b>${T.pt.replace('{N}', f.pts)}</b></span></div>`).join('')
 }
 function beginCount() {
   if (S.mode !== 'intro') return
@@ -1028,7 +1048,7 @@ function fartImpact() {
   S.smell = Math.min(1.4, S.smell + f.smell); rec.smell = f.smell
   S.lastBad = (rating === 'sus' || rating === 'busted' || caught) ? { rec, t: S.st } : null
   if (S.tut === 1 && f.id === 'bubo' && pts) { S.tut = 2; store.set('hs.tut', '1'); $('#hint').hidden = true }
-  const T = TT(), bp = buttPos(), big = f.id === 'bubo', bad = rating === 'busted' || caught, label = f[S.lang === 'ja' ? 'oj' : 'oe']
+  const T = TT(), bp = buttPos(), big = f.id === 'bubo', bad = rating === 'busted' || caught, label = S.lang === 'ko' ? (KO(f.oj) ?? f.oe) : f[S.lang === 'ja' ? 'oj' : 'oe']
   doPuff(big ? 26 : f.id === 'pu' ? 12 : 6, big); S.hop = big ? 1 : 0.4
   // 音: バレたら狭い箱の残響、かき消せたら大きな音の裏でこもって小さく
   Snd.fart(f.id, bad ? 'busted' : f.need < 0 ? 'plain' : rating === 'sus' ? 'half' : 'masked')
@@ -1290,7 +1310,7 @@ function updateGame(dt) {
 }
 // 大きな音が来た瞬間: 画面全体が揺れ、大きな擬音が出る
 function onPeak(e) {
-  const lab = D.ev[e.type][S.lang === 'ja' ? 'sj' : 'se'].replace('{F}', S.floor)
+  const ev0 = D.ev[e.type], lab = (S.lang === 'ko' ? (KO(ev0.sj) ?? ev0.se) : ev0[S.lang === 'ja' ? 'sj' : 'se']).replace('{F}', S.floor)
   const s = toScreen(lookAtOf(e))
   fx(lab, 'ono yel', { x: clamp(s.x, innerWidth * 0.22, innerWidth * 0.78), y: clamp(s.y, innerHeight * 0.26, innerHeight * 0.38), size: Math.min(vmin() * 0.1, innerWidth * 0.8 / lab.length), life: e.peak + 0.5, rot: (S.rand() - 0.5) * 16, shake: 3 })
   S.shake = Math.max(S.shake, e.type === 'shake' ? 0.07 : 0.045)
@@ -1298,7 +1318,7 @@ function onPeak(e) {
   if (e.type === 'cart' && e.src) e.src.n.topple = 0
 }
 function onFizzle(e) {
-  const s = toScreen(lookAtOf(e)), f = TT().fizzle[e.type] || (S.lang === 'ja' ? '…あれ？' : '...huh?')
+  const s = toScreen(lookAtOf(e)), f = TT().fizzle[e.type] || S3('…あれ？', '...huh?', '…어라?')
   fx(f, 'ono small', { x: clamp(s.x, innerWidth * 0.22, innerWidth * 0.78), y: clamp(s.y, innerHeight * 0.26, innerHeight * 0.38), size: vmin() * 0.055, life: 1.1, rot: 5 })
 }
 
@@ -1323,23 +1343,23 @@ function toResult() {
   Snd.setTrack(null); Snd.sfx('drum')
 }
 function reachText(db) { const m = Math.pow(10, (db - 50) / 20); return m >= 1000 ? (Math.round(m / 100) / 10) + 'km' : Math.max(1, Math.round(m)) + 'm' }
-const paxName = t => D.pax[t][S.lang]
+const paxName = t => tr(D.pax[t])
 // 結果の3つの小さな数字: バレずに出せた・バレた・なすりつけ
 function statText(r) { const T = TT(); return [[T.snuckL, T.unitN.replace('{N}', r.n)], [T.badL, T.times.replace('{N}', r.bad)], [T.blameL, T.times.replace('{N}', r.used) + (r.used ? ' / ' + T.ruseOk.replace('{N}', r.ok) : '')]] }
 function paxText(r) {
-  const T = TT(), sep = S.lang === 'ja' ? '・' : ', ', names = r.riders.slice(0, 4).map(paxName).join(sep) + (r.riders.length > 4 ? (S.lang === 'ja' ? 'ほか' : ' +more') : '')
+  const T = TT(), sep = S3('・', ', ', '·'), names = r.riders.slice(0, 4).map(paxName).join(sep) + (r.riders.length > 4 ? S3('ほか', ' +more', ' 외') : '')
   return [`${T.paxT}（${T.paxN.replace('{N}', r.nRiders)}）${names}`.replace('（', S.lang === 'ja' ? '（' : ' (').replace('）', S.lang === 'ja' ? '）' : ') '), `${T.victim}: ${r.victim ? paxName(r.victim) : T.victimNone}`]
 }
 function fillResult(keep) {
   const T = TT(), r = S.result, L = S.lang
-  $('#rRank').textContent = r.rank.t[L]; $('#rRank').style.color = r.rank.col
-  $('#rStamp').textContent = r.rank.st[L]; $('#rStamp').style.whiteSpace = 'pre'
+  $('#rRank').textContent = tr(r.rank.t); $('#rRank').style.color = r.rank.col
+  $('#rStamp').textContent = tr(r.rank.st); $('#rStamp').style.whiteSpace = 'pre'
   $('#rFloor').textContent = r.roof ? T.floorTop : T.floorTo.replace('{F}', r.floor)
   $('#rDbN').textContent = r.db ? r.db.toFixed(1) + ' dB' : '-'
-  $('#rDbC').textContent = r.db ? `${r.cmp.t[L]} / ${T.reach.replace('{R}', reachText(r.db))}` : ''
+  $('#rDbC').textContent = r.db ? `${tr(r.cmp.t)} / ${T.reach.replace('{R}', reachText(r.db))}` : ''
   $('#rStages').innerHTML = statText(r).map(([a, b], i) => `<div class="${i === 1 && r.bad ? 'bad' : ''}">${a}<b>${b}</b></div>`).join('')
   const [c, d] = paxText(r); $('#rPax').innerHTML = `<span>${c}</span><b>${d}</b>`
-  $('#rCmt').textContent = r.rank.c[L] + (r.top ? ' ' + T.extra[r.top] : '')
+  $('#rCmt').textContent = tr(r.rank.c) + (r.top ? ' ' + T.extra[r.top] : '')
   if (!keep) { $('#rPct').textContent = '0'; for (const el of document.querySelectorAll('#vResult .reveal')) el.classList.remove('on'); $('#rStamp').classList.remove('on') }
   if (!S.photo) drawNoPhoto()
 }
@@ -1361,7 +1381,7 @@ function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcT
 function fitText(c, s, maxW, size, font, wt = '') { let f = size; c.font = `${wt}${f}px ${font}`; while (c.measureText(s).width > maxW && f > 14) { f -= 2; c.font = `${wt}${f}px ${font}` } return f }
 function drawCard() {
   const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d')
-  const T = TT(), r = S.result, L = S.lang, disp = '"Dela Gothic One", "Hiragino Sans", sans-serif', round = '"Zen Maru Gothic", "Hiragino Maru Gothic ProN", sans-serif', hd = L === 'ja' ? round : disp, hw = L === 'ja' ? '900 ' : ''
+  const T = TT(), r = S.result, L = S.lang, disp = '"Dela Gothic One", "Gothic A1", "Hiragino Sans", "Apple SD Gothic Neo", sans-serif', round = '"Zen Maru Gothic", "Gothic A1", "Hiragino Maru Gothic ProN", "Apple SD Gothic Neo", sans-serif', hd = L === 'en' ? disp : round, hw = L === 'en' ? '' : '900 '
   const bold = (s, maxW, size, font) => { fitText(x, s, maxW, size, font); x.font = x.font.replace(/^(\d+px)/, '900 $1') }
   x.fillStyle = r.rank.col; x.fillRect(0, 0, W, H)
   x.fillStyle = 'rgba(255,255,255,.08)'; for (let i = -H; i < W; i += 60) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 30, 0); x.lineTo(i + 30 + H, H); x.lineTo(i + H, H); x.fill() }
@@ -1381,12 +1401,12 @@ function drawCard() {
   // 何階まで行けたか（添える）
   const ft = r.roof ? T.floorTop : T.floorTo.replace('{F}', r.floor); x.fillStyle = '#1b1620'; bold(ft, 380, 36, round); x.fillText(ft, 765, 530)
   x.save(); x.translate(482, 566); x.rotate(-0.25); x.beginPath(); x.arc(0, 0, 66, 0, 7); x.fillStyle = 'rgba(255,248,236,.9)'; x.fill(); x.lineWidth = 9; x.strokeStyle = '#ff3d2e'; x.stroke(); x.fillStyle = '#ff3d2e'; x.textBaseline = 'middle'
-  const sl = r.rank.st[L].split('\n'); x.font = `${hw}${sl.length > 1 ? 36 : 48}px ${hd}`; sl.forEach((s, i) => x.fillText(s, 0, (i - (sl.length - 1) / 2) * 40)); x.restore(); x.textBaseline = 'alphabetic'
-  x.fillStyle = r.rank.col; fitText(x, r.rank.t[L], W - 200, 62, hd, hw); x.fillText(r.rank.t[L], W / 2, 705)
+  const sl = tr(r.rank.st).split('\n'); x.font = `${hw}${sl.length > 1 ? 36 : 48}px ${hd}`; sl.forEach((s, i) => x.fillText(s, 0, (i - (sl.length - 1) / 2) * 40)); x.restore(); x.textBaseline = 'alphabetic'
+  x.fillStyle = r.rank.col; fitText(x, tr(r.rank.t), W - 200, 62, hd, hw); x.fillText(tr(r.rank.t), W / 2, 705)
   roundRect(x, 110, 735, W - 220, 190, 26); x.fillStyle = '#1b1620'; x.fill()
   x.fillStyle = '#ffd21f'; x.font = `900 30px ${round}`; x.fillText(T.maxDb, W / 2, 782)
   x.fillStyle = '#fff8ec'; x.font = `96px ${disp}`; x.fillText(r.db ? r.db.toFixed(1) + ' dB' : '-', W / 2, 874)
-  const cmp = r.db ? `${r.cmp.t[L]} / ${T.reach.replace('{R}', reachText(r.db))}` : ''; bold(cmp, W - 280, 28, round); x.fillText(cmp, W / 2, 912)
+  const cmp = r.db ? `${tr(r.cmp.t)} / ${T.reach.replace('{R}', reachText(r.db))}` : ''; bold(cmp, W - 280, 28, round); x.fillText(cmp, W / 2, 912)
   // バレずに・バレた・なすりつけ
   statText(r).forEach(([a, b], i) => {
     const bw = (W - 260) / 3, bx = 110 + i * (bw + 20), by = 950
@@ -1401,10 +1421,10 @@ function drawCard() {
   return c
 }
 function loadFonts(text) { if (!document.fonts || !document.fonts.load) return Promise.resolve(); return Promise.all(['"Dela Gothic One"', '900 10px "Zen Maru Gothic"'].map(f => document.fonts.load((f.includes('10px') ? f : '40px ' + f), text).catch(() => {}))) }
-function cardText() { const T = TT(), r = S.result, L = S.lang; return [T.cardTitle, T.cardSub, T.cardFx, T.cardTop, T.scoreU, T.floorTo, r.rank.t[L], r.rank.st[L], T.maxDb, r.cmp.t[L], T.reach, T.cardFoot, ...statText(r).flat(), ...paxText(r), '0123456789.%dBkm'].join('') }
+function cardText() { const T = TT(), r = S.result, L = S.lang; return [T.cardTitle, T.cardSub, T.cardFx, T.cardTop, T.scoreU, T.floorTo, tr(r.rank.t), tr(r.rank.st), T.maxDb, tr(r.cmp.t), T.reach, T.cardFoot, ...statText(r).flat(), ...paxText(r), '0123456789.%dBkm'].join('') }
 async function cardURL() { await loadFonts(cardText()); return drawCard().toDataURL('image/png') }
 const PUBLIC_URL = 'https://tom3games.com/play/elevator-fart/'
-function shareText() { const r = S.result, T = TT(); return T.share.replace('{P}', r.score).replace('{F}', r.floor).replace('{N}', r.n).replace('{R}', r.rank.t[S.lang]).replace('{D}', (r.db || 0).toFixed(1)) }
+function shareText() { const r = S.result, T = TT(); return T.share.replace('{P}', r.score).replace('{F}', r.floor).replace('{N}', r.n).replace('{R}', tr(r.rank.t)).replace('{D}', (r.db || 0).toFixed(1)) }
 function xPost() { const text = shareText(); return { text, url: PUBLIC_URL, href: `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(PUBLIC_URL)}` } }
 function openX() { if (!S.result) return; Snd.sfx('tap'); if (window.TM) TM.share('x'); window.open(xPost().href, '_blank', 'noopener') }
 async function saveCard() {
@@ -1617,7 +1637,7 @@ let lastScore = -1, lastLives = -1
 function updateHud() {
   if (S.mode !== 'play' && S.mode !== 'count' && S.mode !== 'intro' && S.mode !== 'kicked') return
   const T = TT()
-  if (S.score !== lastScore) { lastScore = S.score; hud.score.innerHTML = S.lang === 'ja' ? `${S.score}<small>点</small>` : `${S.score}<small> pts</small>` }
+  if (S.score !== lastScore) { lastScore = S.score; hud.score.innerHTML = S3(`${S.score}<small>点</small>`, `${S.score}<small> pts</small>`, `${S.score}<small>점</small>`) }
   if (S.lives !== lastLives) { lastLives = S.lives; hud.lives.forEach((h, i) => h.classList.toggle('off', i >= S.lives)) }
   hud.chip.classList.toggle('hit', S.lifeT >= 0)
   // 大きな音の瞬間は画面のふちが光る
@@ -1677,7 +1697,7 @@ $('#bX').onclick = () => openX()
 const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 function fillMore() {
   const L = S.lang
-  $('#moreL').innerHTML = D.others.map(g => `<a href="${esc(g.url)}" target="_blank" rel="noopener"><img src="${esc(g.url)}og.png" alt="" width="1200" height="630" decoding="async"><b>${esc(g[L])}</b><span>${esc(L === 'ja' ? g.dj : g.de)}</span></a>`).join('')
+  $('#moreL').innerHTML = D.others.map(g => `<a href="${esc(g.url)}" target="_blank" rel="noopener"><img src="${esc(g.url)}og.png" alt="" width="1200" height="630" decoding="async"><b>${esc(tr(g))}</b><span>${esc(S3(g.dj, g.de, KO(g.dj) ?? g.de))}</span></a>`).join('')
 }
 function openMore() { Snd.init(); Snd.sfx('tap'); fillMore(); $('#moreBox').hidden = false; $('#bMoreX').focus({ preventScroll: true }) }
 function closeMore() { if ($('#moreBox').hidden) return; $('#moreBox').hidden = true; Snd.sfx('tap') }
@@ -1687,7 +1707,7 @@ $('#bMoreX').onclick = closeMore
 $('#moreBox').addEventListener('click', e => { if (e.target === e.currentTarget) closeMore() })
 window.addEventListener('keydown', e => { if (e.code === 'Escape') closeMore() })
 $('#vResult').addEventListener('pointerdown', e => { if (!e.target.closest('button')) finishReveal() })
-$('#bLang').onclick = () => { S.lang = S.lang === 'ja' ? 'en' : 'ja'; store.set('hs.lang', S.lang); applyLang(); Snd.sfx('tap') }
+bindLangMenu(l => { S.lang = l; store.set('hs.lang', S.lang); applyLang(); Snd.sfx('tap') })
 $('#bMute').onclick = () => { Snd.init(); Snd.setMute(!Snd.muted); syncMute() }
 function syncMute() { $('#icOn').hidden = Snd.muted; $('#icOff').hidden = !Snd.muted }
 function titleScene() { setStage('morning'); for (const t of ['coworker', 'madam', 'dog', 'headphone', 'bucho', 'nose']) addPax(t, false); P.root.position.set(0, 0, 0); P.root.rotation.y = 0 }
